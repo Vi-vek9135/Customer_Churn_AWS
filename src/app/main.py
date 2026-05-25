@@ -13,6 +13,15 @@ Architecture:
 
 from fastapi import FastAPI
 from pydantic import BaseModel
+import os
+
+# Bypass the broken system SSL environment variable if it doesn't point to a real file
+if "SSL_CERT_FILE" in os.environ and not os.path.exists(os.environ["SSL_CERT_FILE"]):
+    del os.environ["SSL_CERT_FILE"]
+
+# Your existing imports continue below:
+# import gradio as gr
+# ... rest of your code
 import gradio as gr
 from src.serving.inference import predict  # Core ML inference logic
 

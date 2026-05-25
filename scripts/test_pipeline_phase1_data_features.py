@@ -1,6 +1,7 @@
 # test_pipeline_phase1.py
 import os
 import pandas as pd
+import pathlib
 
 # Make sure Python can find your src package
 import sys
@@ -11,7 +12,14 @@ from data.preprocess import preprocess_data
 from features.build_features import build_features
 
 # === CONFIG ===
-DATA_PATH = "/Users/riadanas/Desktop/Telco Customer Churn MLE/data/raw/Telco-Customer-Churn.csv"  # adjust to your file path
+# 1. Dynamically find the project root directory relative to this script
+# (Assuming your script is inside the 'scripts/' folder)
+PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[1]
+# 2. Build the path to your raw data
+DATA_PATH = PROJECT_ROOT / "data" / "raw" / "Telco-Customer-Churn.csv"
+
+print(f"Loading data from: {DATA_PATH}")
+# DATA_PATH = "/Users/riadanas/Desktop/Telco Customer Churn MLE/data/raw/Telco-Customer-Churn.csv"  # adjust to your file path
 TARGET_COL = "Churn"
 
 def main():

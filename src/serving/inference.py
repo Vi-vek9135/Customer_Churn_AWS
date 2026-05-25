@@ -28,6 +28,9 @@ import os
 import pandas as pd
 import mlflow
 
+# import os
+import pathlib
+
 # === MODEL LOADING CONFIGURATION ===
 # IMPORTANT: This path is set during Docker container build
 # In development: uses local MLflow artifacts
@@ -59,14 +62,48 @@ except Exception as e:
 # === FEATURE SCHEMA LOADING ===
 # CRITICAL: Load the exact feature column order used during training
 # This ensures the model receives features in the expected order
+
+# 1. Dynamically find the real absolute path of the project root
+# (Finds the directory where 'src' and 'mlruns' both live)
+CURRENT_FILE = pathlib.Path(__file__).resolve()
+# If this file is inside src/serving/, go up 2 levels to hit project root
+PROJECT_ROOT = CURRENT_FILE.parents[2]
+
+# 1. Resolve your base MODEL_DIR configuration path safely
+if isinstance(MODEL_DIR, str) and (MODEL_DIR.startswith("./") or MODEL_DIR.startswith("mlruns")):
+    clean_relative = MODEL_DIR.lstrip("./")
+    base_path = PROJECT_ROOT / clean_relative
+else:
+    base_path = pathlib.Path(MODEL_DIR)
+
 try:
-    feature_file = os.path.join(MODEL_DIR, "feature_columns.txt")
-    with open(feature_file) as f:
+    # 2. Check both possible locations for the text file
+    # Location A: Directly inside artifacts/ (Your true path)
+    if base_path.name == "model":
+        possible_feature_file = base_path.parent / "feature_columns.txt"
+    else:
+        possible_feature_file = base_path / "feature_columns.txt"
+        
+    # Location B: Inside artifacts/model/ (Fallback path)
+    fallback_feature_file = base_path / "feature_columns.txt" if base_path.name == "model" else base_path / "model" / "feature_columns.txt"
+
+    # 3. Pick whichever file actually exists on the drive
+    if possible_feature_file.exists():
+        feature_file = possible_feature_file
+    elif fallback_feature_file.exists():
+        feature_file = fallback_feature_file
+    else:
+        raise FileNotFoundError(f"Could not find feature_columns.txt in {possible_feature_file} or {fallback_feature_file}")
+
+    # 4. Open and read the file
+    with open(feature_file, "r") as f:
         FEATURE_COLS = [ln.strip() for ln in f if ln.strip()]
-    print(f"✅ Loaded {len(FEATURE_COLS)} feature columns from training")
+        
+    print(f"✅ Successfully loaded {len(FEATURE_COLS)} feature columns from training!")
+    print(f"📍 Resolved File Path: {feature_file.absolute()}")
+
 except Exception as e:
     raise Exception(f"Failed to load feature columns: {e}")
-
 # === FEATURE TRANSFORMATION CONSTANTS ===
 # CRITICAL: These mappings must exactly match those used in training
 # Any changes here will cause train/serve skew and degrade model performance

@@ -7,6 +7,7 @@ import os
 import sys
 import time
 import argparse
+import pathlib
 import pandas as pd
 import mlflow
 import mlflow.sklearn
@@ -36,8 +37,15 @@ def main(args):
     
     # === MLflow Setup - ESSENTIAL for experiment tracking ===
     # Configure MLflow to use local file-based tracking (not a tracking server)
-    project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    mlruns_path = args.mlflow_uri or f"file://{project_root}/mlruns"  # Local file-based tracking
+    # project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    # mlruns_path = args.mlflow_uri or f"file://{project_root}/mlruns"  # Local file-based tracking
+    if args.mlflow_uri:
+        mlruns_path = args.mlflow_uri
+    else:
+        # 1. Get the absolute path to your project root
+        project_root = pathlib.Path(__file__).resolve().parents[1]
+        # 2. Append the mlruns folder and convert natively to a proper file:// URI
+        mlruns_path = (project_root / "mlruns").as_uri()
     mlflow.set_tracking_uri(mlruns_path)
     mlflow.set_experiment(args.experiment)  # Creates experiment if doesn't exist
 
@@ -57,6 +65,11 @@ def main(args):
         # === CRITICAL: Data Quality Validation ===
         # This step is ESSENTIAL for production ML - validates data quality before training
         print("🔍 Validating data quality with Great Expectations...")
+        # 2. FIX: Clean and convert TotalCharges to numeric
+        print("🛠️ Pre-processing TotalCharges for validation type-safety...")
+        # Convert empty spaces to NaN, then fill them with 0 (since tenure is 0)
+        df['TotalCharges'] = df['TotalCharges'].replace(r'^\s*$', '0', regex=True)
+        df['TotalCharges'] = pd.to_numeric(df['TotalCharges'], errors='coerce').fillna(0.0)
         is_valid, failed = validate_telco_data(df)
         mlflow.log_metric("data_quality_pass", int(is_valid))  # Track data quality over time
 
